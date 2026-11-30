@@ -1,0 +1,9 @@
+.venv/
+.env
+db.sqlite3
+__pycache__/
+media/
+staticfiles/
+node_modules/
+dist/
+.claude/
