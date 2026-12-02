@@ -1,4 +1,4 @@
-"""Creates a demo gym for local development. Login: owner / reception, password from DEMO_PASSWORD in .env."""
+"""Creates a demo gym for local development. Gym ID DEMOFIT, users owner / reception, password = DEMO_PASSWORD in .env."""
 from datetime import date
 
 from decouple import config
@@ -24,12 +24,13 @@ class Command(BaseCommand):
             self.stdout.write("Demo gym already exists.")
             return
         password = config("DEMO_PASSWORD", default="gymdemo123")
-        gym = Gym.objects.create(name="Demo Fitness", address="MG Road, Kochi", phone="919800000000",
-                                 owner_phone="919800000001", gst_registered=True, gstin="32ABCDE1234F1Z5",
+        gym = Gym.objects.create(name="Demo Fitness", code="DEMOFIT", setup_done=True, address="MG Road, Kochi", phone="919800000000",
+                                 email="hello@demofitness.test", owner_email="owner@demofitness.test", gst_registered=True, gstin="32ABCDE1234F1Z5",
                                  admission_fee=50000)
         branch = Branch.objects.create(gym=gym, name="Main", code="DF")
         for username, role in [("owner", User.OWNER), ("reception", User.RECEPTION)]:
-            u = User(username=username, first_name=role.title(), gym=gym, branch=branch, role=role)
+            u = User(username=User.login_key(gym.code, username), first_name=role.title(),
+                     email=f"{username}@demofitness.test", gym=gym, branch=branch, role=role)
             u.set_password(password)
             u.save()
         for name, kind, months, days, price in PLANS:

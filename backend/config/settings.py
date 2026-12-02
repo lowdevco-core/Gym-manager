@@ -9,6 +9,12 @@ SECRET_KEY = config("SECRET_KEY")
 DEBUG = config("DEBUG", default=False, cast=bool)
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
 CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="http://localhost:5173", cast=Csv())
+NGROK_DOMAINS = [".ngrok-free.dev", ".ngrok-free.app", ".ngrok.io", ".ngrok.app", ".ngrok.dev"]
+if config("ALLOW_NGROK", default=True, cast=bool):
+    ALLOWED_HOSTS = list(dict.fromkeys([*ALLOWED_HOSTS, *NGROK_DOMAINS]))
+    CSRF_TRUSTED_ORIGINS = list(
+        dict.fromkeys([*CSRF_TRUSTED_ORIGINS, *(f"https://*{d}" for d in NGROK_DOMAINS), *(f"http://*{d}" for d in NGROK_DOMAINS)])
+    )
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -21,6 +27,8 @@ INSTALLED_APPS = [
     "core",
     "members",
     "billing",
+    "crm",
+    "portal",
 ]
 
 MIDDLEWARE = [
@@ -91,7 +99,21 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
 # Integrations: empty values = stub mode (messages only logged)
-WHATSAPP_ENABLED = config("WHATSAPP_ENABLED", default=False, cast=bool)
-RAZORPAY_KEY_ID = config("RAZORPAY_KEY_ID", default="")
-RAZORPAY_KEY_SECRET = config("RAZORPAY_KEY_SECRET", default="")
-RAZORPAY_WEBHOOK_SECRET = config("RAZORPAY_WEBHOOK_SECRET", default="")
+# Platform mailbox: used for gyms that haven't connected their own. Console backend prints mail in dev.
+EMAIL_BACKEND = config("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = config("EMAIL_HOST", default="")
+EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
+EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@localhost")
+# Razorpay keys are per gym (Settings > Payments), encrypted with this key
+FIELD_ENCRYPTION_KEY = config("FIELD_ENCRYPTION_KEY")
+
+# Public URL of the frontend, used in WhatsApp links (member app login)
+APP_URL = config("APP_URL", default="http://localhost:5173")
+
+# Address biometric machines push to (they usually can't do HTTPS). Blank = the host the owner is browsing from.
+DEVICE_SERVER_HOST = config("DEVICE_SERVER_HOST", default="")
+DEVICE_SERVER_PORT = config("DEVICE_SERVER_PORT", default="")

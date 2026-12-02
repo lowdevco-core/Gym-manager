@@ -1,6 +1,10 @@
+import { FormSelect } from '@/components/FormSelect'
+import { CheckCircle2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { toast } from 'sonner'
 import { api, fmtDate, rupees } from '../api'
+import { useAuth, useGymPath } from '../App'
 import { ErrorText, Modal, PageHeader, useLoad } from '../ui'
 
 function FollowUp({ row, onClose, onDone }) {
@@ -11,9 +15,11 @@ function FollowUp({ row, onClose, onDone }) {
     e.preventDefault()
     try {
       await api(`invoices/${row.invoice}/followup/`, { method: 'POST', body: { promise_date: promise || null, note } })
+      toast.success('Follow-up saved')
       onDone()
     } catch (err) {
       setError(err.message)
+      toast.error(err.message)
     }
   }
   return (
@@ -29,6 +35,8 @@ function FollowUp({ row, onClose, onDone }) {
 }
 
 export default function Dues() {
+  const { user } = useAuth()
+  const toPath = useGymPath()
   const [sort, setSort] = useState('days')
   const { data, error, reload } = useLoad(`dues/?sort=${sort}`)
   const [row, setRow] = useState(null)
@@ -36,38 +44,48 @@ export default function Dues() {
   return (
     <div>
       <PageHeader title={`Dues · ${rupees(total)}`}>
-        <select className="input w-48" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort dues">
-          <option value="days">Oldest first</option>
-          <option value="amount">Largest first</option>
-        </select>
+        <FormSelect className="w-44" value={sort} onChange={setSort} aria-label="Sort dues"
+          options={[['days', 'Oldest first'], ['amount', 'Largest first']]} />
       </PageHeader>
       <ErrorText>{error}</ErrorText>
       <div className="card overflow-x-auto p-0">
         <table className="w-full">
-          <thead className="border-b border-slate-200 bg-slate-50">
+          <thead className="border-b border-border bg-muted/50">
             <tr><th className="th">Member</th><th className="th">Invoice</th><th className="th">Balance</th><th className="th">Days</th><th className="th">Promise</th><th className="th"></th></tr>
           </thead>
           <tbody>
             {data?.map((r) => {
               const late = r.promise_date && r.promise_date < new Date().toLocaleDateString('en-CA')
               return (
-                <tr key={r.invoice} className="border-b border-slate-100">
-                  <td className="td"><Link className="font-medium text-indigo-700 hover:underline" to={`/members/${r.member}`}>{r.member_name}</Link><div className="text-xs text-slate-500">{r.phone}</div></td>
-                  <td className="td"><Link className="hover:underline" to={`/invoices/${r.invoice}`}>{r.number}</Link><div className="text-xs text-slate-500">{fmtDate(r.date)}</div></td>
-                  <td className="td font-semibold text-rose-700">{rupees(r.balance)}</td>
-                  <td className={`td ${r.days > 30 ? 'font-semibold text-rose-700' : ''}`}>{r.days}</td>
+                <tr key={r.invoice} className="border-b border-border">
+                  <td className="td"><Link className="font-medium text-primary hover:underline" to={toPath(`/members/${r.member}`)}>{r.member_name}</Link><div className="text-xs text-muted-foreground">{r.phone}</div></td>
+                  <td className="td"><Link className="hover:underline" to={toPath(`/invoices/${r.invoice}`)}>{r.number}</Link><div className="text-xs text-muted-foreground">{fmtDate(r.date)}</div></td>
+                  <td className="td font-semibold text-rose-700 dark:text-rose-400">{rupees(r.balance)}</td>
+                  <td className={`td ${r.days > 30 ? 'font-semibold text-rose-700 dark:text-rose-400' : ''}`}>{r.days}</td>
                   <td className="td text-sm">
-                    {r.promise_date ? <span className={late ? 'text-rose-700' : ''}>{fmtDate(r.promise_date)}{late && ' (missed)'}</span> : '—'}
-                    {r.note && <div className="text-xs text-slate-500">{r.note}</div>}
+                    {r.promise_date ? <span className={late ? 'text-rose-700 dark:text-rose-400' : ''}>{fmtDate(r.promise_date)}{late && ' (missed)'}</span> : '—'}
+                    {r.note && <div className="text-xs text-muted-foreground">{r.note}</div>}
                   </td>
                   <td className="td whitespace-nowrap text-right">
-                    <button className="btn-ghost px-2 py-1" onClick={() => setRow(r)}>Follow-up</button>{' '}
-                    <Link className="btn px-2 py-1" to={`/invoices/${r.invoice}`}>Collect</Link>
+                    {user.gym.whatsapp_click_to_send && (
+                      <><a className="btn-ghost h-8 px-2" href={r.whatsapp} target="_blank" rel="noreferrer" aria-label={`WhatsApp reminder to ${r.member_name}`}>WhatsApp</a>{' '}</>
+                    )}
+                    <button className="btn-ghost h-8 px-2" onClick={() => setRow(r)}>Follow-up</button>{' '}
+                    <Link className="btn h-8 px-2" to={toPath(`/invoices/${r.invoice}`)}>Collect</Link>
                   </td>
                 </tr>
               )
             })}
-            {data?.length === 0 && <tr><td colSpan="6" className="td py-6 text-center text-slate-500">No pending dues 🎉</td></tr>}
+            {data?.length === 0 && (
+              <tr>
+                <td colSpan="6" className="td py-6 text-center text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                    No pending dues
+                  </span>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

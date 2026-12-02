@@ -66,12 +66,13 @@ class Invoice(Immutable):
     is_igst = models.BooleanField(default=False)
     gross = models.PositiveIntegerField(help_text="paise, before discount")
     discount = models.PositiveIntegerField(default=0)
-    total = models.PositiveIntegerField(help_text="paise, GST inclusive, after discount")
+    discount_note = models.CharField(max_length=200, blank=True, help_text="e.g. Coupon DIWALI, referral")
+    total =models.PositiveIntegerField(help_text="paise, GST inclusive, after discount")
     taxable = models.PositiveIntegerField()
     cgst = models.PositiveIntegerField(default=0)
     sgst = models.PositiveIntegerField(default=0)
     igst = models.PositiveIntegerField(default=0)
-    created_by = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -178,3 +179,70 @@ class CashClosing(models.Model):
     @property
     def difference(self):
         return self.counted_cash - self.system_cash
+
+
+class Coupon(models.Model):
+    PCT, FLAT = "pct", "flat"
+
+    gym = models.ForeignKey(Gym, on_delete=models.CASCADE, related_name="coupons")
+    code = models.CharField(max_length=30)
+    description = models.CharField(max_length=200, blank=True)
+    kind = models.CharField(max_length=5, choices=[(PCT, "Percent"), (FLAT, "Flat")])
+    value = models.PositiveIntegerField(help_text="percent (1-100) or paise")
+    valid_from = models.DateField(default=date.today)
+    valid_to = models.DateField(null=True, blank=True)
+    max_uses = models.PositiveIntegerField(null=True, blank=True)
+    used = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        unique_together = [("gym", "code")]
+        ordering = ["-valid_from"]
+
+    def discount_on(self, gross):
+        return min(gross, gross * self.value // 100 if self.kind == self.PCT else self.value)
+
+
+class DiscountRequest(models.Model):
+    """Reception asks the owner to allow a discount above their limit."""
+
+    PENDING, APPROVED, REJECTED, USED = "pending", "approved", "rejected", "used"
+
+    gym = models.ForeignKey(Gym, on_delete=models.CASCADE)
+    member = models.ForeignKey(Member, on_delete=models.CASCADE)
+    amount = models.PositiveIntegerField(help_text="paise")
+    reason = models.CharField(max_length=200)
+    status = models.CharField(max_length=10, default=PENDING)
+    requested_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    decided_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class ReferralReward(models.Model):
+    """The referrer's discount, applied automatically on their next bill."""
+
+    referrer = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="referral_rewards")
+    referred = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="+")
+    amount = models.PositiveIntegerField(help_text="paise")
+    used_on = models.ForeignKey(Invoice, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Expense(models.Model):
+    CATEGORIES = [(c, c.title()) for c in ["rent", "salary", "electricity", "equipment", "maintenance", "marketing", "other"]]
+
+    gym = models.ForeignKey(Gym, on_delete=models.CASCADE, related_name="expenses")
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, null=True, blank=True)
+    date = models.DateField(default=date.today)
+    category = models.CharField(max_length=20, choices=CATEGORIES)
+    amount = models.PositiveIntegerField(help_text="paise")
+    note = models.CharField(max_length=200, blank=True)
+    bill_photo = models.ImageField(upload_to="bills/", blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]

@@ -1,0 +1,131 @@
+{% load billing_extras %}<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#18181b;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e4e4e7;border-radius:14px;overflow:hidden;">
+          <tr>
+            <td style="height:4px;background:#ea580c;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:22px 26px 16px;border-bottom:1px solid #f4f4f5;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="vertical-align:top;">
+                    <div style="font-size:18px;font-weight:700;color:#18181b;">{{ gym.name }}</div>
+                    {% if gym.address %}
+                    <div style="margin-top:3px;font-size:12px;line-height:1.45;color:#71717a;">{{ gym.address|linebreaksbr }}</div>
+                    {% endif %}
+                    {% if gym.gstin %}
+                    <div style="margin-top:3px;font-size:12px;color:#52525b;">GSTIN: {{ gym.gstin }}</div>
+                    {% endif %}
+                  </td>
+                  <td align="right" style="vertical-align:top;">
+                    <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;">
+                      {% if inv.kind == "tax_invoice" %}Tax Invoice{% else %}Bill of Supply{% endif %}
+                    </span>
+                    <div style="margin-top:8px;font-size:14px;font-weight:700;color:#18181b;">{{ inv.number }}</div>
+                    <div style="font-size:12px;color:#71717a;">{{ inv.date|date:"d M Y" }}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 26px 8px;">
+              <p style="margin:0 0 14px;font-size:14px;line-height:1.55;color:#3f3f46;">
+                Hi <strong>{{ inv.member.name }}</strong>, thank you for choosing {{ gym.name }}. Here is your invoice summary.
+              </p>
+              <div style="padding:12px 14px;border-radius:10px;background:#fafafa;border:1px solid #f4f4f5;font-size:13px;">
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#71717a;">Billed to</div>
+                <div style="margin-top:4px;font-weight:600;color:#18181b;">{{ inv.member.name }} ({{ inv.member.code }})</div>
+                {% if inv.member.phone %}<div style="color:#52525b;">{{ inv.member.phone }}</div>{% endif %}
+                {% if inv.member_gstin %}<div style="color:#52525b;">GSTIN: {{ inv.member_gstin }}</div>{% endif %}
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:14px 26px 20px;">
+              <table role="presentation" width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;font-size:14px;">
+                <thead>
+                  <tr style="border-bottom:1px solid #e4e4e7;color:#71717a;font-size:11px;text-transform:uppercase;letter-spacing:0.04em;">
+                    <th align="left" style="padding:8px 0;">Description</th>
+                    <th align="right" style="padding:8px 0;">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for l in inv.lines.all %}
+                  <tr style="border-bottom:1px solid #f4f4f5;">
+                    <td style="padding:9px 0;color:#18181b;">{{ l.description }}</td>
+                    <td align="right" style="padding:9px 0;font-weight:500;white-space:nowrap;">₹{{ l.amount|rupees }}</td>
+                  </tr>
+                  {% endfor %}
+                  {% if inv.discount %}
+                  <tr>
+                    <td style="padding:6px 0;color:#71717a;">Discount{% if inv.discount_note %} ({{ inv.discount_note }}){% endif %}</td>
+                    <td align="right" style="padding:6px 0;color:#047857;white-space:nowrap;">-₹{{ inv.discount|rupees }}</td>
+                  </tr>
+                  {% endif %}
+                  {% if inv.kind == "tax_invoice" %}
+                  <tr>
+                    <td style="padding:6px 0;color:#71717a;">Taxable value</td>
+                    <td align="right" style="padding:6px 0;color:#52525b;white-space:nowrap;">₹{{ inv.taxable|rupees }}</td>
+                  </tr>
+                  {% if inv.is_igst %}
+                  <tr>
+                    <td style="padding:6px 0;color:#71717a;">IGST {{ inv.gst_rate|floatformat:"-2" }}%</td>
+                    <td align="right" style="padding:6px 0;color:#52525b;white-space:nowrap;">₹{{ inv.igst|rupees }}</td>
+                  </tr>
+                  {% else %}
+                  <tr>
+                    <td style="padding:6px 0;color:#71717a;">CGST + SGST</td>
+                    <td align="right" style="padding:6px 0;color:#52525b;white-space:nowrap;">₹{{ inv.cgst|rupees }} + ₹{{ inv.sgst|rupees }}</td>
+                  </tr>
+                  {% endif %}
+                  {% endif %}
+                  <tr style="border-top:2px solid #e4e4e7;font-weight:700;font-size:15px;">
+                    <td style="padding:10px 0 6px;">Total</td>
+                    <td align="right" style="padding:10px 0 6px;white-space:nowrap;">₹{{ inv.total|rupees }}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:4px 0;color:#52525b;">Paid</td>
+                    <td align="right" style="padding:4px 0;color:#52525b;white-space:nowrap;">₹{{ inv.paid|rupees }}</td>
+                  </tr>
+                  {% if inv.credited %}
+                  <tr>
+                    <td style="padding:4px 0;color:#52525b;">Credit notes</td>
+                    <td align="right" style="padding:4px 0;color:#52525b;white-space:nowrap;">-₹{{ inv.credited|rupees }}</td>
+                  </tr>
+                  {% endif %}
+                  <tr style="font-weight:700;color:{% if inv.balance > 0 %}#be123c{% else %}#047857{% endif %};">
+                    <td style="padding:8px 0 2px;">Balance</td>
+                    <td align="right" style="padding:8px 0 2px;white-space:nowrap;">₹{{ inv.balance|rupees }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {% if inv.balance > 0 and gym.upi_id %}
+              <div style="margin-top:16px;padding:12px 14px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;font-size:13px;color:#9a3412;">
+                To pay the balance by UPI, send <strong>₹{{ inv.balance|rupees }}</strong> to <strong>{{ gym.upi_id }}</strong> and share the reference at the desk.
+              </div>
+              {% endif %}
+
+              {% if bill_url %}
+              <div style="margin-top:20px;">
+                <a href="{{ bill_url }}" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#ea580c;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">View &amp; Print Bill</a>
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:14px 26px 20px;background:#fafafa;border-top:1px solid #f4f4f5;font-size:12px;color:#71717a;">
+              <strong style="color:#3f3f46;">{{ gym.name }}</strong>{% if gym.phone %} · {{ gym.phone }}{% endif %}{% if gym.email %} · {{ gym.email }}{% endif %}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

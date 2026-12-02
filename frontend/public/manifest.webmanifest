@@ -1,0 +1,10 @@
+{
+  "name": "Gymora Member",
+  "short_name": "Gymora",
+  "start_url": "/m",
+  "scope": "/m",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#C2410C",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -6,7 +6,7 @@ from io import StringIO
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from rest_framework.test import APIClient
 
 from core.models import Branch, Gym, MessageLog, User
@@ -19,7 +19,7 @@ from .models import Counter, Invoice, Payment, financial_year
 class Base(TestCase):
     def setUp(self):
         self.gym = Gym.objects.create(name="G", gst_registered=True, gstin="32ABCDE1234F1Z5", admission_fee=50000,
-                                      owner_phone="919800000001")
+                                      owner_email="owner@gym.test")
         self.branch = Branch.objects.create(gym=self.gym, name="Main", code="XG")
         self.owner = User.objects.create_user("owner", password="x", gym=self.gym, branch=self.branch, role="owner")
         self.rec = User.objects.create_user("rec", password="x", gym=self.gym, branch=self.branch, role="reception")
@@ -58,7 +58,7 @@ class Checkout(Base):
         self.assertEqual(inv.number, f"XG/{financial_year(date.today())}/0001")
         self.assertEqual(ms.start_date, date.today())
         templates = list(MessageLog.objects.values_list("template", flat=True).order_by("id"))
-        self.assertEqual(templates, ["welcome", "receipt", "receipt"])
+        self.assertEqual(templates, ["welcome", "receipt"])  # split payment = one receipt
 
     def test_renewal_starts_after_old_end_and_keeps_old_rate(self):
         _, first = services.checkout(self.owner, self.member, self.plan, waive_admission=True)
@@ -127,7 +127,6 @@ class LockedRecords(Base):
             services.freeze_membership(self.owner, ms, date.today(), date.today())
 
 
-@override_settings(RAZORPAY_WEBHOOK_SECRET="whsec")
 class Api(Base):
     def setUp(self):
         super().setUp()
@@ -164,16 +163,20 @@ class Api(Base):
     def _hook(self, body):
         raw = json.dumps(body).encode()
         sig = hmac.new(b"whsec", raw, hashlib.sha256).hexdigest()
-        return APIClient().post("/api/webhooks/razorpay/", raw, content_type="application/json", HTTP_X_RAZORPAY_SIGNATURE=sig)
+        return APIClient().post(f"/api/webhooks/razorpay/{self.gym.id}/", raw, content_type="application/json", HTTP_X_RAZORPAY_SIGNATURE=sig)
 
     def test_razorpay_webhook_idempotent(self):
+        from core.crypto import seal
+
+        self.gym.razorpay_webhook_secret = seal("whsec")
+        self.gym.save()
         inv, _ = services.checkout(self.owner, self.member, self.plan, waive_admission=True)
         body = {"event": "payment_link.paid", "payload": {"payment": {"entity": {"id": "pay_1", "amount": 1000}},
                                                           "payment_link": {"entity": {"notes": {"invoice_id": str(inv.id)}}}}}
         self.assertEqual(self._hook(body).content, b"ok")
         self.assertEqual(self._hook(body).content, b"duplicate")
         self.assertEqual(Payment.objects.filter(reference="pay_1").count(), 1)
-        bad = APIClient().post("/api/webhooks/razorpay/", b"{}", content_type="application/json", HTTP_X_RAZORPAY_SIGNATURE="x")
+        bad = APIClient().post(f"/api/webhooks/razorpay/{self.gym.id}/", b"{}", content_type="application/json", HTTP_X_RAZORPAY_SIGNATURE="x")
         self.assertEqual(bad.status_code, 400)
 
 
