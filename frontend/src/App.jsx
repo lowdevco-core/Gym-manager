@@ -1,6 +1,6 @@
 import {
   BadgePercent, Banknote, BarChart3, Building2, ChevronsUpDown, ClipboardList, Copy, Database, Fingerprint,
-  LayoutDashboard, Lock, LogOut, MessageCircle, Monitor, Moon, Plus, Receipt, Rocket, ScanLine, Settings as SettingsIcon,
+  Bell, BellOff, Download, LayoutDashboard, Lock, LogOut, MessageCircle, Monitor, Moon, Plus, Receipt, Rocket, ScanLine, Settings as SettingsIcon,
   Sun, Tag, UserCog, UserPlus, Users, Wallet,
 } from 'lucide-react'
 import { createContext, useContext, useEffect, useState } from 'react'
@@ -22,6 +22,7 @@ import {
   SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar,
 } from './components/ui/sidebar'
 import { gymPath, gymUid, refreshBranchData, refreshNavCounts } from './lib/gym'
+import { forgetPush, usePwa } from './lib/pwa'
 import MemberApp from './member/MemberApp'
 import Activity from './pages/Activity'
 import BiometricSetup from './pages/BiometricSetup'
@@ -145,6 +146,11 @@ function UserMenu({ user, onLogout }) {
   const { theme, setTheme } = useTheme()
   const nav = useNavigate()
   const toPath = useGymPath()
+  const pwa = usePwa('push/subscribe/')
+  const togglePush = () => (pwa.state === 'on'
+    ? pwa.disable().then(() => toast.success('Notifications off'))
+    : pwa.enable().then(() => Notification.permission === 'granted' && toast.success('Notifications on for new leads and online payments'))
+  ).catch((e) => toast.error(e.message))
   const initials = (user.name || user.username || 'U').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   return (
     <DropdownMenu modal={false}>
@@ -188,6 +194,15 @@ function UserMenu({ user, onLogout }) {
           <DropdownMenuRadioItem value="system"><Monitor className="size-4" /> Same as device</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        {pwa.state === 'denied' && (
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Notifications are blocked in browser settings</DropdownMenuLabel>
+        )}
+        {(pwa.state === 'on' || pwa.state === 'off') && (
+          <DropdownMenuItem onClick={togglePush}>
+            {pwa.state === 'on' ? <><BellOff className="size-4" /> Turn off notifications</> : <><Bell className="size-4" /> Turn on notifications</>}
+          </DropdownMenuItem>
+        )}
+        {pwa.canInstall && <DropdownMenuItem onClick={pwa.install}><Download className="size-4" /> Install app</DropdownMenuItem>}
         <DropdownMenuItem onClick={onLogout}><LogOut className="size-4" /> Log out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -334,7 +349,7 @@ function Layout() {
   const logout = () => {
     const target = `/${gymUid(user)}/login`
     setRequestBranchId('')
-    api('auth/logout/', { method: 'POST' }).then(() => {
+    forgetPush('push/subscribe/').then(() => api('auth/logout/', { method: 'POST' })).then(() => {
       setUser(null)
       nav(target, { replace: true })
       toast.success('Signed out')

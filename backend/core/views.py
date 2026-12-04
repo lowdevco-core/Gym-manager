@@ -17,6 +17,7 @@ from rest_framework.response import Response
 
 from .models import AuditLog, Branch, Gym, MessageLog, User, make_gym_code
 from .permissions import IsOwner, OwnerWritesOnly
+from .throttles import throttle
 from .crypto import seal
 from .services import SMTP_PORTS, TEMPLATES, audit, deliver, normalize_phone, render_email_html, send_email, wa_link
 
@@ -264,6 +265,7 @@ def me(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle("login")
 def login_view(request):
     code = str(request.data.get("gym_code") or request.data.get("uid") or "").strip()
     ident = str(request.data.get("identifier") or request.data.get("username") or request.data.get("email") or "").strip()
@@ -297,9 +299,10 @@ def login_view(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle("reset")
 def forgot_password(request):
     """Emails a reset link if the login exists and has an email. Same answer either way, so it can't be used to
-    discover accounts. shortcut: no rate limit yet; add nginx limit_req on /api/auth/ before public launch."""
+    discover accounts. Rate limited per IP."""
     code = str(request.data.get("gym_code") or request.data.get("uid") or "").strip()
     ident = str(request.data.get("identifier") or request.data.get("username") or request.data.get("email") or "").strip()
     user = None
@@ -325,6 +328,7 @@ def forgot_password(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle("reset")
 def reset_password(request):
     try:
         user = User.objects.get(pk=force_str(urlsafe_base64_decode(str(request.data.get("u") or ""))))
@@ -348,9 +352,10 @@ SIGNUP_FIELDS = ("gym_name", "owner_name", "phone", "email", "password")
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+@throttle("signup")
 def signup(request):
     """A new business: creates the gym, its main branch and the owner's login, then signs the owner in.
-    shortcut: no rate limit or email verification yet; add nginx limit_req and an email check before public launch."""
+    Rate limited per IP. shortcut: no email verification yet; add one if fake signups show up."""
     d = {k: str(request.data.get(k) or "").strip() for k in SIGNUP_FIELDS}
     d["email"] = d["email"].lower()
     errors = {k: "Required." for k in SIGNUP_FIELDS if not d[k]}
@@ -557,3 +562,22 @@ def test_email(request):
     if msg.status != "sent":
         return Response({"detail": msg.error or f"Sending failed: {msg.status}"}, status=400)
     return Response({"ok": True, "to": to})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def push_key(request):
+    """VAPID public key for the browser's pushManager.subscribe(); blank = notifications are off on this server."""
+    from . import push
+    return Response({"key": push.public_key()})
+
+
+@api_view(["POST", "DELETE"])
+def push_subscribe(request):
+    from . import push
+    from .models import PushSubscription
+    if request.method == "DELETE":
+        PushSubscription.objects.filter(user=request.user, endpoint=str(request.data.get("endpoint", ""))).delete()
+        return Response(status=204)
+    err = push.save_subscription(request.data, user=request.user)
+    return Response({"detail": err}, status=400) if err else Response({"ok": True})

@@ -36,6 +36,8 @@ urlpatterns = [
     path("api/auth/signup/", core.signup),
     path("api/auth/forgot/", core.forgot_password),
     path("api/auth/reset/", core.reset_password),
+    path("api/push/key/", core.push_key),
+    path("api/push/subscribe/", core.push_subscribe),
     path("api/gym/", core.gym_settings),
     path("api/gym/test-email/", core.test_email),
     path("api/dues/", billing.dues),
@@ -62,5 +64,6 @@ urlpatterns = [
     path("api/m/progress/", portal.progress),
     path("api/m/pay/", portal.pay),
     path("api/m/renew/", portal.renew),
+    path("api/m/push/", portal.push_subscribe),
     path("api/", include(router.urls)),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)  # dev only; nginx serves /media in production

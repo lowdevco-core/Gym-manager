@@ -21,6 +21,7 @@ from rest_framework.response import Response
 
 from core.crypto import unseal
 from core.models import Gym, MessageLog
+from core.push import notify_staff
 from core.services import TEMPLATES, audit, bill_link, rupees, wa_link
 from core.permissions import AnyStaff, IsOwner, OwnerWritesOnly
 from core.views import GymScoped, resolve_branch, resolve_branch_id
@@ -334,6 +335,7 @@ def razorpay_webhook(request, gym_id):
     except IntegrityError:
         return HttpResponse("duplicate")
     services.send_receipt(invoice, [p])
+    notify_staff(gym, f"Online payment: Rs {rupees(p.amount)}", f"{invoice.member.name} paid invoice {invoice.number}")
     return HttpResponse("ok")
 
 

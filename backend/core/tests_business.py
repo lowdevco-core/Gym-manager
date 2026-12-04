@@ -1,14 +1,17 @@
 from datetime import date, timedelta
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from billing import services
 from billing.models import DueFollowUp, Invoice
 from billing.tests import Base
-from core.models import Gym, MessageLog, User
+from core import push
+from core.models import Gym, MessageLog, PushSubscription, User
 from crm.models import Lead
 from members.models import Attendance, BiometricDevice, Member
 
@@ -204,3 +207,20 @@ class PasswordReset(Base):
         self.assertEqual(c.post("/api/auth/reset/", {**q, "password": "Another-Pass-99"}, format="json").status_code, 400)  # one use
         self.owner.refresh_from_db()
         self.assertTrue(self.owner.check_password("Brand-New-Pass-9"))
+
+
+@override_settings(VAPID_PRIVATE_KEY=push.new_vapid_key())
+class BiometricDoorAlert(Base):
+    def test_expired_member_punch_alerts_desk_once(self):
+        BiometricDevice.objects.create(gym=self.gym, serial="SN1", name="Front door")
+        self.member.refresh_from_db()
+        PushSubscription.objects.create(user=self.rec, endpoint="https://fcm.googleapis.com/x",
+                                        p256dh="BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+                                        auth="BTBZMqHH6r4Tts7J_aSIgg")
+        today, old = date.today(), date.today() - timedelta(days=5)
+        body = f"1\t{old} 06:00:00\t0\t1\n1\t{today} 06:01:10\t0\t1\n1\t{today} 06:05:00\t0\t1\n"  # no plan = refused
+        with mock.patch("core.push.send") as send, self.captureOnCommitCallbacks(execute=True):
+            APIClient().post("/iclock/cdata?SN=SN1&table=ATTLOG", body, content_type="text/plain")
+        self.assertEqual(send.call_count, 1)  # today's first punch only; not the backlog, not the repeat
+        self.assertIn("Arun", send.call_args[0][1])
+        self.assertIn("No plan", send.call_args[0][2])

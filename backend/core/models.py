@@ -149,3 +149,14 @@ class MessageLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class PushSubscription(models.Model):
+    """A browser/phone that accepted notifications: for a staff user or a member (exactly one is set)."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name="push_subs")
+    member = models.ForeignKey("members.Member", on_delete=models.CASCADE, null=True, blank=True, related_name="push_subs")
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)

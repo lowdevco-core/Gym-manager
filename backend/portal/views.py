@@ -21,6 +21,7 @@ from billing.pdf import invoice_pdf
 from billing.views import InvoiceDetailSerializer
 from core.crypto import unseal
 from core.services import bill_link
+from core.throttles import throttle
 from members.models import Member, Plan, ProgressLog
 
 SALT = "member-app"
@@ -59,6 +60,7 @@ def member_api(methods):
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle("login")
 def login(request):
     try:
         data = signing.loads(str(request.data.get("t", "")), salt=SALT, max_age=LINK_DAYS * 86400)
@@ -288,3 +290,14 @@ def renew(request):
     except Exception:
         return Response({"detail": "Couldn't start the payment. Please try again or pay at the counter."}, status=502)
     return Response({"url": link, "invoice": inv.id})
+
+
+@member_api(["POST", "DELETE"])
+def push_subscribe(request):
+    from core import push
+    from core.models import PushSubscription
+    if request.method == "DELETE":
+        PushSubscription.objects.filter(member=request.auth, endpoint=str(request.data.get("endpoint", ""))).delete()
+        return Response(status=204)
+    err = push.save_subscription(request.data, member=request.auth)
+    return Response({"detail": err}, status=400) if err else Response({"ok": True})

@@ -1,3 +1,4 @@
+from django.core.cache import cache
 import hashlib
 import hmac
 import json
@@ -18,6 +19,7 @@ from .models import Counter, Invoice, Payment, financial_year
 
 class Base(TestCase):
     def setUp(self):
+        cache.clear()  # rate-limit counts must not carry over between tests
         self.gym = Gym.objects.create(name="G", gst_registered=True, gstin="32ABCDE1234F1Z5", admission_fee=50000,
                                       owner_email="owner@gym.test")
         self.branch = Branch.objects.create(gym=self.gym, name="Main", code="XG")

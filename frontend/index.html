@@ -3,11 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Gymora</title>
     <script>document.documentElement.classList.toggle("dark", (localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark")</script>
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- members install the /m app, staff install the whole app -->
+    <link rel="manifest" id="manifest" href="/manifest-staff.webmanifest" />
+    <script>/^\/m(\/|$)/.test(location.pathname) && document.getElementById("manifest").setAttribute("href", "/manifest.webmanifest")</script>
     <link rel="icon" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Gymora" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="description" content="Gym management: check-ins, billing, dues, leads and a member app." />
     <meta name="theme-color" content="#C2410C" />
   </head>
   <body>

@@ -1,10 +1,11 @@
 import {
-  CalendarDays, CheckCircle2, CreditCard, Download, ExternalLink, Flame, RefreshCw, ShieldAlert, Trophy,
+  Bell, CalendarDays, CheckCircle2, CreditCard, Download, ExternalLink, Flame, RefreshCw, ShieldAlert, Trophy,
 } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, fmtDate, rupees, today } from '../api'
+import { forgetPush, usePwa } from '../lib/pwa'
 import { ErrorText, StatusBadge, UpiQr } from '../ui'
 
 function LinkLogin() {
@@ -52,6 +53,34 @@ function MemberCard({ d }) {
         <div className="mt-1 text-sm text-muted-foreground">{d.visits_this_month} visits this month</div>
       </div>
     </section>
+  )
+}
+
+function AppSettings() {
+  const pwa = usePwa('m/push/')
+  const [err, setErr] = useState('')
+  const run = (f) => { setErr(''); f().catch((e) => setErr(e.message)) }
+  if (pwa.state === 'unsupported' && !pwa.canInstall) return null
+  return (
+    <Section title="App & notifications">
+      <div className="space-y-2 text-sm">
+        {pwa.state === 'ios-install' && (
+          <p className="text-muted-foreground">To get reminders on iPhone: tap <b>Share</b> → <b>Add to Home Screen</b>, then open the app from your home screen.</p>
+        )}
+        {pwa.state === 'off' && (
+          <button className="btn w-full" onClick={() => run(pwa.enable)}><Bell className="size-4" /> Get renewal &amp; bill reminders</button>
+        )}
+        {pwa.state === 'on' && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">Reminders are on for this phone.</span>
+            <button className="btn-ghost h-8 px-2 text-xs" onClick={() => run(pwa.disable)}>Turn off</button>
+          </div>
+        )}
+        {pwa.state === 'denied' && <p className="text-muted-foreground">Notifications are blocked. Allow them for this site in your browser settings.</p>}
+        {pwa.canInstall && <button className="btn-ghost w-full" onClick={() => run(pwa.install)}><Download className="size-4" /> Install app on this phone</button>}
+        <ErrorText>{err}</ErrorText>
+      </div>
+    </Section>
   )
 }
 
@@ -231,7 +260,7 @@ function Home() {
       setBusyKey('')
     }
   }
-  const logout = () => api('m/logout/', { method: 'POST' }).then(() => setD(null)).then(() => setError('logged out'))
+  const logout = () => forgetPush('m/push/').then(() => api('m/logout/', { method: 'POST' })).then(() => setD(null)).then(() => setError('logged out'))
 
   if (error) {
     return (
@@ -256,6 +285,7 @@ function Home() {
         </div>
       )}
       <MemberCard d={d} />
+      <AppSettings />
       <AttendanceCard a={d.attendance} />
       {d.balance > 0 && (
         <Section title={`Balance due: ${rupees(d.balance)}`}>

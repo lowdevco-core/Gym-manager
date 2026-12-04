@@ -9,6 +9,8 @@ from rest_framework.response import Response
 
 from billing.services import next_member_code
 from core.models import Gym
+from core.push import notify_staff
+from core.throttles import throttle
 from core.services import audit, normalize_phone, send_email
 from core.views import GymScoped, resolve_branch, resolve_branch_id
 from members.models import Member
@@ -120,9 +122,10 @@ class LeadViewSet(GymScoped, viewsets.ModelViewSet):
 @api_view(["POST"])
 @authentication_classes([])  # public form: no session, so no CSRF; the secret token in the URL identifies the gym
 @permission_classes([AllowAny])
+@throttle("lead")
 def public_lead(request, token):
     """Website forms, Instagram/Facebook lead ads (via n8n/Zapier) post here.
-    shortcut: no rate limiting, add nginx limit_req on this path before going live."""
+    Rate limited per IP (generous: Zapier/n8n send every gym's leads from a few shared IPs)."""
     gym = Gym.objects.filter(lead_token=token).first()
     if not gym:
         return Response({"detail": "Unknown form."}, status=404)
@@ -145,4 +148,5 @@ def public_lead(request, token):
     lead = Lead.objects.create(gym=gym, branch=gym.branches.first(), name=name, phone=phone, email=email, source=source,
                                interest=interest)
     welcome(lead)
+    notify_staff(gym, f"New lead: {name}", f"{source.title()} enquiry{': ' + interest if interest else ''}")
     return Response({"ok": True}, status=201)

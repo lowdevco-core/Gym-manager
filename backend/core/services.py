@@ -10,6 +10,7 @@ from django.template.loader import render_to_string
 
 from .crypto import unseal
 from .models import AuditLog, MessageLog
+from .push import notify_member
 
 log = logging.getLogger(__name__)
 
@@ -130,6 +131,8 @@ def send_email(gym, to, template, member=None, lead=None, html=None, **params):
     if to:
         transaction.on_commit(lambda: deliver(msg, html, body))
     queue_whatsapp(gym, template, member, lead, subject, body)
+    if member and template not in NO_WHATSAPP:  # every member reminder/bill also goes to their phone, if they allowed it
+        notify_member(member, subject, body)
     return msg
 
 
